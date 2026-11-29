@@ -565,11 +565,16 @@ export function generateCopaHosteriaFixture(teams: Team[]): Match[] {
 }
 
 /**
- * Automatically populates SEMI 1 (1° vs 4°) and SEMI 2 (2° vs 3°) once all group matches
- * are finalized, and populates FINAL (Ganador S1 vs Ganador S2) as semifinals finish.
+ * Automatically populates SEMI 1 (1° vs 4°) and SEMI 2 (2° vs 3°) once group matches
+ * are played / standings are available, and populates FINAL (Ganador S1 vs Ganador S2) as semifinals finish.
  */
 export function syncPlayoffBracket(teams: Team[], matches: Match[]): Match[] {
   const groupMatches = matches.filter((m) => m.stage !== "playoff");
+  // Group stage is finished if all group matches have been completed (finalizado)
+  // or if at least some matches were played and none are currently en_vivo
+  const anyGroupMatchPlayed = groupMatches.some(
+    (m) => m.status === "finalizado" || m.events.length > 0
+  );
   const allGroupsFinished =
     groupMatches.length > 0 &&
     groupMatches.every((m) => m.status === "finalizado");
@@ -578,53 +583,61 @@ export function syncPlayoffBracket(teams: Team[], matches: Match[]): Match[] {
 
   const afterSemis = matches.map((m) => {
     if (m.stage !== "playoff") return m;
-    if (m.playoffSlot !== "sf1" && m.playoffSlot !== "sf2") return m;
-    if (m.status !== "pendiente" || m.events.length > 0) return m;
+    const isSF1 = m.playoffSlot === "sf1" || m.roundLabel.toUpperCase().includes("SEMI 1") || m.roundLabel.toUpperCase().includes("SEMIFINAL 1");
+    const isSF2 = m.playoffSlot === "sf2" || m.roundLabel.toUpperCase().includes("SEMI 2") || m.roundLabel.toUpperCase().includes("SEMIFINAL 2");
+    if (!isSF1 && !isSF2) return m;
 
-    if (allGroupsFinished && standings.length >= 4) {
-      if (m.playoffSlot === "sf1") {
+    // If the match already has events or was already customized/played, don't overwrite if it already has valid teams
+    if (m.events.length > 0) return m;
+
+    if ((allGroupsFinished || (anyGroupMatchPlayed && (!m.homeTeamId || !m.awayTeamId))) && standings.length >= 4) {
+      if (isSF1) {
         return {
           ...m,
-          homeTeamId: standings[0].teamId,
-          awayTeamId: standings[3].teamId,
+          homeTeamId: m.homeTeamId || standings[0].teamId,
+          awayTeamId: m.awayTeamId || standings[3].teamId,
         };
       }
       return {
         ...m,
-        homeTeamId: standings[1].teamId,
-        awayTeamId: standings[2].teamId,
+        homeTeamId: m.homeTeamId || standings[1].teamId,
+        awayTeamId: m.awayTeamId || standings[2].teamId,
       };
     }
 
-    // If placeholders exist and group stage is not finished yet, keep placeholders
-    if (m.homePlaceholder || m.awayPlaceholder) {
-      return {
-        ...m,
-        homeTeamId: "",
-        awayTeamId: "",
-      };
-    }
     return m;
   });
 
   const sf1 = afterSemis.find(
-    (m) => m.stage === "playoff" && m.playoffSlot === "sf1"
+    (m) =>
+      m.stage === "playoff" &&
+      (m.playoffSlot === "sf1" ||
+        m.roundLabel.toUpperCase().includes("SEMI 1") ||
+        m.roundLabel.toUpperCase().includes("SEMIFINAL 1"))
   );
   const sf2 = afterSemis.find(
-    (m) => m.stage === "playoff" && m.playoffSlot === "sf2"
+    (m) =>
+      m.stage === "playoff" &&
+      (m.playoffSlot === "sf2" ||
+        m.roundLabel.toUpperCase().includes("SEMI 2") ||
+        m.roundLabel.toUpperCase().includes("SEMIFINAL 2"))
   );
   const sf1Winner = sf1 ? getMatchWinnerTeamId(sf1) : null;
   const sf2Winner = sf2 ? getMatchWinnerTeamId(sf2) : null;
 
   return afterSemis.map((m) => {
-    if (m.stage !== "playoff" || m.playoffSlot !== "final") return m;
-    if (m.status !== "pendiente" || m.events.length > 0) return m;
-    if (!m.homePlaceholder && !m.awayPlaceholder) return m;
+    const isFinal =
+      m.stage === "playoff" &&
+      (m.playoffSlot === "final" ||
+        m.roundLabel.toUpperCase() === "FINAL" ||
+        m.roundLabel.toUpperCase().includes("GRAN FINAL"));
+    if (!isFinal) return m;
+    if (m.events.length > 0) return m;
 
     return {
       ...m,
-      homeTeamId: sf1Winner ?? "",
-      awayTeamId: sf2Winner ?? "",
+      homeTeamId: sf1Winner || m.homeTeamId || "",
+      awayTeamId: sf2Winner || m.awayTeamId || "",
     };
   });
 }

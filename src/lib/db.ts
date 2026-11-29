@@ -11,7 +11,7 @@ import {
   SEED_EDITIONS,
   SEED_PLAYERS,
 } from "@/lib/seed";
-import { generateCopaHosteriaFixture } from "@/lib/stats";
+import { generateCopaHosteriaFixture, syncPlayoffBracket } from "@/lib/stats";
 import {
   getSupabaseAdmin,
   SUPABASE_STATE_ROW_ID,
@@ -194,7 +194,7 @@ function normalizeDB(db: TournamentDB): TournamentDB {
 
   const nextMatches = needsOfficialFixtureSync
     ? generateCopaHosteriaFixture(nextTeams)
-    : db.matches;
+    : syncPlayoffBracket(nextTeams, db.matches);
 
   return {
     ...db,

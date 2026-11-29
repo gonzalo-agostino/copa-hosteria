@@ -204,6 +204,29 @@ export function LiveMatchModule({
     }));
   };
 
+  const handleUpdateMatchTeams = (
+    matchId: string,
+    homeTeamId: string,
+    awayTeamId: string
+  ) => {
+    onUpdateDB((prev) => {
+      const updated = prev.matches.map((m) =>
+        m.id === matchId ? { ...m, homeTeamId, awayTeamId } : m
+      );
+      return {
+        ...prev,
+        matches: syncPlayoffBracket(prev.teams, updated),
+      };
+    });
+  };
+
+  const handleSyncPlayoffsNow = () => {
+    onUpdateDB((prev) => ({
+      ...prev,
+      matches: syncPlayoffBracket(prev.teams, prev.matches),
+    }));
+  };
+
   const handleDeleteMatch = (matchId: string) => {
     onUpdateDB((prev) => ({
       ...prev,
@@ -230,7 +253,12 @@ export function LiveMatchModule({
   const openGoalModal = () => {
     if (!selectedMatch) return;
     setGoalModalOpen(true);
-    setEventTeamId(selectedMatch.homeTeamId);
+    const initialTeamId =
+      selectedMatch.homeTeamId ||
+      selectedMatch.awayTeamId ||
+      db.teams[0]?.id ||
+      "";
+    setEventTeamId(initialTeamId);
     setPendingScorerId(null);
   };
 
@@ -416,9 +444,31 @@ export function LiveMatchModule({
                   imageUrl={homeTeam?.imageUrl}
                   size="lg"
                 />
-                <span className="text-sm sm:text-base font-extrabold leading-tight text-white">
-                  {homeTeam?.name ?? "Local"}
-                </span>
+                {isOrganizer ? (
+                  <select
+                    aria-label="Equipo local"
+                    value={selectedMatch.homeTeamId}
+                    onChange={(e) =>
+                      handleUpdateMatchTeams(
+                        selectedMatch.id,
+                        e.target.value,
+                        selectedMatch.awayTeamId
+                      )
+                    }
+                    className="max-w-[140px] truncate rounded-lg border border-[#D49B35]/40 bg-[#071433]/90 px-1.5 py-1 text-center text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-[#D49B35]"
+                  >
+                    <option value="">Elegir equipo...</option>
+                    {db.teams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="text-sm sm:text-base font-extrabold leading-tight text-white">
+                    {homeTeam?.name ?? selectedMatch.homePlaceholder ?? "Local"}
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-col items-center gap-1">
@@ -470,9 +520,31 @@ export function LiveMatchModule({
                   imageUrl={awayTeam?.imageUrl}
                   size="lg"
                 />
-                <span className="text-sm sm:text-base font-extrabold leading-tight text-white">
-                  {awayTeam?.name ?? "Visitante"}
-                </span>
+                {isOrganizer ? (
+                  <select
+                    aria-label="Equipo visitante"
+                    value={selectedMatch.awayTeamId}
+                    onChange={(e) =>
+                      handleUpdateMatchTeams(
+                        selectedMatch.id,
+                        selectedMatch.homeTeamId,
+                        e.target.value
+                      )
+                    }
+                    className="max-w-[140px] truncate rounded-lg border border-[#D49B35]/40 bg-[#071433]/90 px-1.5 py-1 text-center text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-[#D49B35]"
+                  >
+                    <option value="">Elegir equipo...</option>
+                    {db.teams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="text-sm sm:text-base font-extrabold leading-tight text-white">
+                    {awayTeam?.name ?? selectedMatch.awayPlaceholder ?? "Visitante"}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -760,9 +832,19 @@ export function LiveMatchModule({
               <div className="space-y-3">
                 {/* Team switcher */}
                 <div className="grid grid-cols-2 gap-2">
-                  {[homeTeam, awayTeam].map((team) => {
-                    if (!team) return null;
-                    const active = eventTeamId === team.id;
+                  {[homeTeam, awayTeam].map((team, idx) => {
+                    const fallbackLabel = idx === 0 ? "Local (sin asignar)" : "Visitante (sin asignar)";
+                    const active = eventTeamId === (team?.id ?? (idx === 0 ? selectedMatch.homeTeamId : selectedMatch.awayTeamId));
+                    if (!team) {
+                      return (
+                        <div
+                          key={`empty-${idx}`}
+                          className="flex items-center justify-center rounded-xl border border-dashed border-white/20 bg-white/5 p-2.5 text-center text-xs text-blue-200/60"
+                        >
+                          {fallbackLabel}
+                        </div>
+                      );
+                    }
                     return (
                       <button
                         key={team.id}
@@ -788,9 +870,16 @@ export function LiveMatchModule({
 
                 {/* Players list */}
                 {activeEventPlayers.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-blue-200/65">
-                    Este equipo aún no tiene jugadores asignados. Realizá el sorteo primero.
-                  </p>
+                  <div className="py-6 text-center text-xs text-blue-200/65 space-y-1">
+                    <p className="font-semibold text-white">
+                      {!homeTeam && !awayTeam
+                        ? "Primero seleccioná los equipos que juegan este partido."
+                        : "Este equipo aún no tiene jugadores asignados."}
+                    </p>
+                    <p>
+                      Podés asignar los equipos arriba en el marcador del partido usando los selectores.
+                    </p>
+                  </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-2 max-h-80 overflow-y-auto pr-1">
                     {activeEventPlayers.map((p) => (
@@ -1209,20 +1298,32 @@ export function LiveMatchModule({
                 {/* Fase Final (SEMI 1, SEMI 2, FINAL) */}
                 {playoffMatches.length > 0 && (
                   <div className="space-y-2 border-t border-[#D49B35]/30 pt-3.5">
-                    <div className="flex items-center justify-between px-1">
-                      <h3 className="text-[11px] font-black uppercase tracking-widest text-[#F5CE78]">
-                        Fase Final · Cruces Automáticos
-                      </h3>
-                      <span className="text-[11px] font-semibold text-blue-200/70">
-                        Top 4 de la tabla
-                      </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                      <div>
+                        <h3 className="text-[11px] font-black uppercase tracking-widest text-[#F5CE78]">
+                          Fase Final · Cruces Automáticos
+                        </h3>
+                        <span className="text-[11px] font-semibold text-blue-200/70">
+                          Top 4 de la tabla
+                        </span>
+                      </div>
+                      {isOrganizer && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={handleSyncPlayoffsNow}
+                          className="h-7 text-xs border-[#F5CE78]/50 text-[#F5CE78] hover:bg-[#D49B35]/20"
+                        >
+                          <Sparkles className="h-3 w-3 mr-1" />
+                          Actualizar cruces según tabla
+                        </Button>
+                      )}
                     </div>
 
                     <div className="space-y-2">
                       {playoffMatches.map((match) => {
                         const home = teamMap.get(match.homeTeamId);
                         const away = teamMap.get(match.awayTeamId);
-                        const isReady = Boolean(home && away);
                         const isFinal = match.playoffSlot === "final";
                         const score = getMatchScore(match);
                         const hasScore =
@@ -1233,13 +1334,9 @@ export function LiveMatchModule({
                           <div
                             key={match.id}
                             onClick={() => {
-                              if (isReady) setSelectedMatchId(match.id);
+                              setSelectedMatchId(match.id);
                             }}
-                            className={`rounded-xl px-2.5 py-2.5 sm:px-3.5 sm:py-3 transition ${
-                              isReady
-                                ? "cursor-pointer active:scale-[0.995]"
-                                : "opacity-90"
-                            } ${
+                            className={`rounded-xl px-2.5 py-2.5 sm:px-3.5 sm:py-3 transition cursor-pointer active:scale-[0.995] ${
                               isFinal
                                 ? "border-2 border-[#F5CE78]/75 bg-gradient-to-r from-[#D49B35]/20 via-[#15357A]/90 to-[#D49B35]/20 shadow-md shadow-[#D49B35]/15"
                                 : "border border-[#F5CE78]/45 bg-[#143275]/80 hover:border-[#F5CE78]/75"
