@@ -220,7 +220,7 @@ export function StatsModule({
                     {ed.shortName}
                   </span>
                   <span className="text-xs" aria-hidden="true">
-                    {ed.isActive ? "🔜" : "🏆"}
+                    {ed.champion ? "🏆" : "🔜"}
                   </span>
                 </div>
                 <p className="mt-1 text-xs font-semibold tabular-nums text-blue-100/80">
@@ -231,16 +231,14 @@ export function StatsModule({
                     ed.isActive ? "text-[#F5CE78]" : "text-white"
                   }`}
                   title={
-                    ed.isActive
-                      ? "Próxima edición"
-                      : (ed.champion ?? "Edición anterior")
+                    ed.champion ??
+                    (ed.isActive ? "Próxima edición" : "Edición anterior")
                   }
                 >
-                  {ed.isActive
-                    ? "Próxima edición"
-                    : (ed.champion ?? "Edición anterior")}
+                  {ed.champion ??
+                    (ed.isActive ? "Próxima edición" : "Edición anterior")}
                 </p>
-                {!ed.isActive &&
+                {ed.champion &&
                   ed.championPlayerIds &&
                   ed.championPlayerIds.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-1 border-t border-white/10 pt-2">
@@ -258,6 +256,11 @@ export function StatsModule({
                             {p.position === "Arquero" && (
                               <span className="text-[9px] font-bold text-[#F5CE78]">
                                 (ARQ)
+                              </span>
+                            )}
+                            {p.isDT && (
+                              <span className="text-[9px] font-bold text-emerald-300">
+                                (DT)
                               </span>
                             )}
                           </button>
