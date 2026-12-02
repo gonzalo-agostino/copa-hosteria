@@ -258,11 +258,6 @@ export function StatsModule({
                                 (ARQ)
                               </span>
                             )}
-                            {p.isDT && (
-                              <span className="text-[9px] font-bold text-emerald-300">
-                                (DT)
-                              </span>
-                            )}
                           </button>
                         );
                       })}

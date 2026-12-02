@@ -65,15 +65,7 @@ export const SEED_EDITIONS: Edition[] = [
     year: 2026,
     date: "28/11/2026",
     champion: "MANTRA",
-    championPlayerIds: [
-      "p-05",
-      "p-39",
-      "p-37",
-      "p-28",
-      "p-10",
-      "p-17",
-      "p-d3aabcd8",
-    ],
+    championPlayerIds: ["p-05", "p-39", "p-37", "p-28", "p-10", "p-17"],
     isActive: true,
   },
 ];
