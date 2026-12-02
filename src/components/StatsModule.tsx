@@ -4,7 +4,6 @@ import React, { useMemo, useState } from "react";
 import {
   Trophy,
   Target,
-  HandHelping,
   Coins,
   ArrowUp,
   ArrowDown,
@@ -35,7 +34,7 @@ interface StatsModuleProps {
   onSelectPlayer?: (playerId: string) => void;
 }
 
-type StatsTab = "posiciones" | "goleadores" | "asistidores";
+type StatsTab = "posiciones" | "goleadores";
 
 function shuffleIds(ids: string[]): string[] {
   const shuffled = [...ids];
@@ -137,17 +136,6 @@ export function StatsModule({
           if (b.goals !== a.goals) return b.goals - a.goals;
           if (b.player.stars !== a.player.stars)
             return b.player.stars - a.player.stars;
-          return a.player.name.localeCompare(b.player.name, "es");
-        }),
-    [playerStats]
-  );
-
-  const topAssisters = useMemo(
-    () =>
-      [...playerStats]
-        .filter((r) => r.assists > 0)
-        .sort((a, b) => {
-          if (b.assists !== a.assists) return b.assists - a.assists;
           return a.player.name.localeCompare(b.player.name, "es");
         }),
     [playerStats]
@@ -270,12 +258,11 @@ export function StatsModule({
       )}
 
       {/* Stat Category Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-white/14 bg-[#071433]/85 p-1.5 shadow-inner shadow-black/20">
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/14 bg-[#071433]/85 p-1.5 shadow-inner shadow-black/20">
         {(
           [
             { id: "posiciones", label: "Posiciones", icon: Trophy },
             { id: "goleadores", label: "Goles", icon: Target },
-            { id: "asistidores", label: "Asist.", icon: HandHelping },
           ] as const
         ).map(({ id, label, icon: Icon }) => (
           <button
@@ -704,81 +691,6 @@ export function StatsModule({
                     <span className="text-[10px] font-semibold uppercase text-blue-200/70">
                       {row.goals === 1 ? "gol" : "goles"}
                     </span>
-                  </div>
-                </div>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* 3. TABLA DE ASISTIDORES */}
-      {activeTab === "asistidores" && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center justify-between text-base">
-              <span className="flex items-center gap-2">
-                <HandHelping className="h-4 w-4 text-[#D49B35]" />
-                Tabla de Asistidores
-              </span>
-              <Badge variant="gold">
-                {scope === "all" ? "Histórico 2024–2026" : "Solo 2026"}
-              </Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {topAssisters.length === 0 ? (
-              <p className="py-8 text-center text-sm text-blue-100/75">
-                Todavía no hay asistencias registradas. Al cargar un gol en la planilla en vivo, elegí el asistidor para sumar aquí.
-              </p>
-            ) : (
-              topAssisters.map((row, idx) => {
-                const playerTeam = teamByPlayerId.get(row.player.id);
-                return (
-                <div
-                  key={row.player.id}
-                  onClick={() => onSelectPlayer?.(row.player.id)}
-                  className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 cursor-pointer transition active:scale-[0.99] ${
-                    idx === 0
-                      ? "border border-[#D49B35]/55 bg-[#D49B35]/15 hover:bg-[#D49B35]/22"
-                      : "bg-[#16357A]/45 hover:bg-[#16357A]/70"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-black text-blue-100">
-                      {idx + 1}
-                    </span>
-                    <PlayerAvatar
-                      name={row.player.name}
-                      photoUrl={row.player.photoUrl}
-                      stars={row.player.stars}
-                      size="sm"
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-white">
-                        {row.player.name}{" "}
-                        {row.player.stars > 0 && (
-                          <span className="text-[#D49B35]">
-                            {formatStars(row.player.stars)}
-                          </span>
-                        )}
-                      </p>
-                      {row.teamName && (
-                        <p className="inline-flex items-center gap-1 text-[11px] text-blue-200/75">
-                          <TeamBadge
-                            name={row.teamName}
-                            color={row.teamColor ?? "#fff"}
-                            imageUrl={playerTeam?.imageUrl}
-                            size="xs"
-                          />
-                          {row.teamName}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="rounded-xl bg-[#0A1B42]/85 px-3 py-1.5 text-base font-black tabular-nums text-[#F0C46B]">
-                    {row.assists}
                   </div>
                 </div>
                 );

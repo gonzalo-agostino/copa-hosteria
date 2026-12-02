@@ -83,7 +83,6 @@ export function LiveMatchModule({
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [eventTeamId, setEventTeamId] = useState<string>("");
-  const [pendingScorerId, setPendingScorerId] = useState<string | null>(null);
 
   const teamMap = useMemo(
     () => new Map<string, Team>(db.teams.map((t) => [t.id, t])),
@@ -262,21 +261,16 @@ export function LiveMatchModule({
       db.teams[0]?.id ||
       "";
     setEventTeamId(initialTeamId);
-    setPendingScorerId(null);
   };
 
   const openEditGoalModal = (ev: MatchEvent) => {
     if (!selectedMatch) return;
     setEditingEventId(ev.id);
     setEventTeamId(ev.teamId);
-    setPendingScorerId(null);
     setGoalModalOpen(true);
   };
 
-  const recordGoal = (
-    playerId: string,
-    assistPlayerId?: string | null
-  ) => {
+  const recordGoal = (playerId: string) => {
     if (!selectedMatch || !eventTeamId) return;
 
     if (editingEventId) {
@@ -291,7 +285,7 @@ export function LiveMatchModule({
                     ...e,
                     teamId: eventTeamId,
                     playerId,
-                    assistPlayerId: assistPlayerId ?? null,
+                    assistPlayerId: null,
                   }
                 : e
             ),
@@ -305,7 +299,6 @@ export function LiveMatchModule({
 
       setGoalModalOpen(false);
       setEditingEventId(null);
-      setPendingScorerId(null);
       return;
     }
 
@@ -314,7 +307,7 @@ export function LiveMatchModule({
       matchId: selectedMatch.id,
       teamId: eventTeamId,
       playerId,
-      assistPlayerId: assistPlayerId ?? null,
+      assistPlayerId: null,
       type: "gol",
       createdAt: new Date().toISOString(),
     };
@@ -336,7 +329,6 @@ export function LiveMatchModule({
 
     setGoalModalOpen(false);
     setEditingEventId(null);
-    setPendingScorerId(null);
   };
 
   const handleDeleteEvent = (eventId: string) => {
@@ -774,9 +766,6 @@ export function LiveMatchModule({
                 .reverse()
                 .map((ev) => {
                   const player = playerMap.get(ev.playerId);
-                  const assist = ev.assistPlayerId
-                    ? playerMap.get(ev.assistPlayerId)
-                    : null;
                   const team = teamMap.get(ev.teamId);
 
                   return (
@@ -796,17 +785,7 @@ export function LiveMatchModule({
                           >
                             {player?.name ?? "Sin asignar"}
                           </button>
-                          {assist ? (
-                            <button
-                              type="button"
-                              onClick={() => onSelectPlayer?.(assist.id)}
-                              className="block text-xs text-blue-200/75 hover:text-[#F5CE78] cursor-pointer text-left"
-                            >
-                              Asistencia: {assist.name}
-                            </button>
-                          ) : (
-                            <p className="text-xs text-blue-200/75">Gol</p>
-                          )}
+                          <p className="text-xs text-blue-200/75">Gol</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -847,148 +826,101 @@ export function LiveMatchModule({
           </CardContent>
         </Card>
 
-        {/* Event Recording / Editing Modal (Goal + Optional Assist) */}
+        {/* Event Recording / Editing Modal (Goal) */}
         <Dialog
           open={goalModalOpen}
           onOpenChange={(open) => {
             if (!open) {
               setGoalModalOpen(false);
               setEditingEventId(null);
-              setPendingScorerId(null);
             }
           }}
         >
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                {pendingScorerId
-                  ? editingEventId
-                    ? "✏️ ¿Quién asistió el gol?"
-                    : "⚽ ¿Quién asistió el gol?"
-                  : editingEventId
-                    ? "✏️ Editar Gol"
-                    : "⚽ Cargar Gol"}
+                {editingEventId ? "✏️ Editar Gol" : "⚽ Cargar Gol"}
               </DialogTitle>
               <DialogDescription>
-                {pendingScorerId
-                  ? `Goleador: ${playerMap.get(pendingScorerId)?.name}. Elegí el asistidor o tocá sin asistencia.`
-                  : editingEventId
-                    ? "Elegí el equipo y el nuevo autor del gol."
-                    : "Elegí el equipo y tocá el jugador."}
+                {editingEventId
+                  ? "Elegí el equipo y el nuevo autor del gol."
+                  : "Elegí el equipo y tocá el jugador."}
               </DialogDescription>
             </DialogHeader>
 
-            {/* Step 2 for Goal: Optional Assist */}
-            {pendingScorerId ? (
-              <div className="space-y-3">
-                <Button
-                  size="lg"
-                  variant="default"
-                  className="w-full"
-                  onClick={() => recordGoal(pendingScorerId, null)}
-                >
-                  Sin asistencia / Jugada individual
-                </Button>
-                <div className="grid grid-cols-1 gap-2 max-h-72 overflow-y-auto pr-1">
-                  {activeEventPlayers
-                    .filter((p) => p.id !== pendingScorerId)
-                    .map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => recordGoal(pendingScorerId, p.id)}
-                        className="flex h-12 items-center justify-between rounded-xl border border-white/12 bg-[#16357A]/70 px-3.5 text-left text-sm font-semibold text-white transition active:scale-[0.98] hover:bg-[#1D4396]"
-                      >
-                        <span>
-                          {p.name}{" "}
-                          {p.stars > 0 && (
-                            <span className="text-[#D49B35]">
-                              {formatStars(p.stars)}
-                            </span>
-                          )}
-                        </span>
-                        <span className="text-xs text-blue-200/70">
-                          Asistió
-                        </span>
-                      </button>
-                    ))}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {/* Team switcher */}
-                <div className="grid grid-cols-2 gap-2">
-                  {[homeTeam, awayTeam].map((team, idx) => {
-                    const fallbackLabel = idx === 0 ? "Local (sin asignar)" : "Visitante (sin asignar)";
-                    const active = eventTeamId === (team?.id ?? (idx === 0 ? selectedMatch.homeTeamId : selectedMatch.awayTeamId));
-                    if (!team) {
-                      return (
-                        <div
-                          key={`empty-${idx}`}
-                          className="flex items-center justify-center rounded-xl border border-dashed border-white/20 bg-white/5 p-2.5 text-center text-xs text-blue-200/60"
-                        >
-                          {fallbackLabel}
-                        </div>
-                      );
-                    }
+            <div className="space-y-3">
+              {/* Team switcher */}
+              <div className="grid grid-cols-2 gap-2">
+                {[homeTeam, awayTeam].map((team, idx) => {
+                  const fallbackLabel = idx === 0 ? "Local (sin asignar)" : "Visitante (sin asignar)";
+                  const active = eventTeamId === (team?.id ?? (idx === 0 ? selectedMatch.homeTeamId : selectedMatch.awayTeamId));
+                  if (!team) {
                     return (
-                      <button
-                        key={team.id}
-                        type="button"
-                        onClick={() => setEventTeamId(team.id)}
-                        className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-sm font-bold transition ${
-                          active
-                            ? "border-[#D49B35] bg-[#D49B35]/20 text-white"
-                            : "border-white/12 bg-[#0A1B42]/70 text-blue-200/75"
-                        }`}
+                      <div
+                        key={`empty-${idx}`}
+                        className="flex items-center justify-center rounded-xl border border-dashed border-white/20 bg-white/5 p-2.5 text-center text-xs text-blue-200/60"
                       >
-                        <TeamBadge
-                          name={team.name}
-                          color={team.color}
-                          imageUrl={team.imageUrl}
-                          size="sm"
-                        />
-                        <span className="truncate">{team.name}</span>
-                      </button>
+                        {fallbackLabel}
+                      </div>
                     );
-                  })}
-                </div>
-
-                {/* Players list */}
-                {activeEventPlayers.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-blue-200/65 space-y-1">
-                    <p className="font-semibold text-white">
-                      {!homeTeam && !awayTeam
-                        ? "Primero seleccioná los equipos que juegan este partido."
-                        : "Este equipo aún no tiene jugadores asignados."}
-                    </p>
-                    <p>
-                      Podés asignar los equipos arriba en el marcador del partido usando los selectores.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-2 max-h-80 overflow-y-auto pr-1">
-                    {activeEventPlayers.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setPendingScorerId(p.id)}
-                        className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-white/12 bg-[#16357A]/70 px-3.5 py-2 text-left text-sm font-semibold text-white transition active:scale-[0.98] hover:bg-[#1D4396]"
-                      >
-                        <div className="min-w-0">
-                          <span className="truncate">{p.name}</span>{" "}
-                          {p.stars > 0 && (
-                            <span className="text-[#D49B35]">
-                              {formatStars(p.stars)}
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                  }
+                  return (
+                    <button
+                      key={team.id}
+                      type="button"
+                      onClick={() => setEventTeamId(team.id)}
+                      className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-sm font-bold transition ${
+                        active
+                          ? "border-[#D49B35] bg-[#D49B35]/20 text-white"
+                          : "border-white/12 bg-[#0A1B42]/70 text-blue-200/75"
+                      }`}
+                    >
+                      <TeamBadge
+                        name={team.name}
+                        color={team.color}
+                        imageUrl={team.imageUrl}
+                        size="sm"
+                      />
+                      <span className="truncate">{team.name}</span>
+                    </button>
+                  );
+                })}
               </div>
-            )}
+
+              {/* Players list */}
+              {activeEventPlayers.length === 0 ? (
+                <div className="py-6 text-center text-xs text-blue-200/65 space-y-1">
+                  <p className="font-semibold text-white">
+                    {!homeTeam && !awayTeam
+                      ? "Primero seleccioná los equipos que juegan este partido."
+                      : "Este equipo aún no tiene jugadores asignados."}
+                  </p>
+                  <p>
+                    Podés asignar los equipos arriba en el marcador del partido usando los selectores.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 max-h-80 overflow-y-auto pr-1">
+                  {activeEventPlayers.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => recordGoal(p.id)}
+                      className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-white/12 bg-[#16357A]/70 px-3.5 py-2 text-left text-sm font-semibold text-white transition active:scale-[0.98] hover:bg-[#1D4396]"
+                    >
+                      <div className="min-w-0">
+                        <span className="truncate">{p.name}</span>{" "}
+                        {p.stars > 0 && (
+                          <span className="text-[#D49B35]">
+                            {formatStars(p.stars)}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </DialogContent>
         </Dialog>
       </div>

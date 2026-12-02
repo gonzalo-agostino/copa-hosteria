@@ -48,12 +48,10 @@ export function PlayerCardModal({
   const totalPastGoals = goals2024 + goals2025;
 
   let goals2026 = 0;
-  let assists2026 = 0;
   for (const m of matches) {
     for (const ev of m.events) {
-      if (ev.type === "gol") {
-        if (ev.playerId === player.id) goals2026 += 1;
-        if (ev.assistPlayerId === player.id) assists2026 += 1;
+      if (ev.type === "gol" && ev.playerId === player.id) {
+        goals2026 += 1;
       }
     }
   }
@@ -254,18 +252,13 @@ export function PlayerCardModal({
             </div>
           </div>
 
-          {/* 2026 Live Stats Pill (if player has goals or assists in 2026) */}
-          {(goals2026 > 0 || assists2026 > 0) && (
+          {/* 2026 Live Stats Pill (if player has goals in 2026) */}
+          {goals2026 > 0 && (
             <div className="relative mt-2 flex items-center justify-center gap-4 rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-3 py-1.5 text-xs font-bold text-emerald-100">
               <span>4° Edición (2026):</span>
-              {goals2026 > 0 && (
-                <span>
-                  ⚽ {goals2026} {goals2026 === 1 ? "gol" : "goles"}
-                </span>
-              )}
-              {assists2026 > 0 && (
-                <span>🎯 {assists2026} asist.</span>
-              )}
+              <span>
+                ⚽ {goals2026} {goals2026 === 1 ? "gol" : "goles"}
+              </span>
             </div>
           )}
 
