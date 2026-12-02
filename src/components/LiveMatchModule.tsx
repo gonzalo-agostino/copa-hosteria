@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   Sparkles,
   Trash2,
+  Pencil,
   FileDown,
   Download,
   Trophy,
@@ -80,6 +81,7 @@ export function LiveMatchModule({
 
   // Live event sheet state
   const [goalModalOpen, setGoalModalOpen] = useState(false);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [eventTeamId, setEventTeamId] = useState<string>("");
   const [pendingScorerId, setPendingScorerId] = useState<string | null>(null);
 
@@ -252,6 +254,7 @@ export function LiveMatchModule({
 
   const openGoalModal = () => {
     if (!selectedMatch) return;
+    setEditingEventId(null);
     setGoalModalOpen(true);
     const initialTeamId =
       selectedMatch.homeTeamId ||
@@ -262,11 +265,49 @@ export function LiveMatchModule({
     setPendingScorerId(null);
   };
 
+  const openEditGoalModal = (ev: MatchEvent) => {
+    if (!selectedMatch) return;
+    setEditingEventId(ev.id);
+    setEventTeamId(ev.teamId);
+    setPendingScorerId(null);
+    setGoalModalOpen(true);
+  };
+
   const recordGoal = (
     playerId: string,
     assistPlayerId?: string | null
   ) => {
     if (!selectedMatch || !eventTeamId) return;
+
+    if (editingEventId) {
+      onUpdateDB((prev) => {
+        const updated = prev.matches.map((m) => {
+          if (m.id !== selectedMatch.id) return m;
+          return {
+            ...m,
+            events: m.events.map((e) =>
+              e.id === editingEventId
+                ? {
+                    ...e,
+                    teamId: eventTeamId,
+                    playerId,
+                    assistPlayerId: assistPlayerId ?? null,
+                  }
+                : e
+            ),
+          };
+        });
+        return {
+          ...prev,
+          matches: syncPlayoffBracket(prev.teams, updated),
+        };
+      });
+
+      setGoalModalOpen(false);
+      setEditingEventId(null);
+      setPendingScorerId(null);
+      return;
+    }
 
     const newEvent: MatchEvent = {
       id: `ev-${crypto.randomUUID()}`,
@@ -294,7 +335,23 @@ export function LiveMatchModule({
     });
 
     setGoalModalOpen(false);
+    setEditingEventId(null);
     setPendingScorerId(null);
+  };
+
+  const handleDeleteEvent = (eventId: string) => {
+    if (!selectedMatch) return;
+    onUpdateDB((prev) => {
+      const updated = prev.matches.map((m) =>
+        m.id === selectedMatch.id
+          ? { ...m, events: m.events.filter((e) => e.id !== eventId) }
+          : m
+      );
+      return {
+        ...prev,
+        matches: syncPlayoffBracket(prev.teams, updated),
+      };
+    });
   };
 
   const handleUndoLastEvent = () => {
@@ -737,7 +794,7 @@ export function LiveMatchModule({
                             }
                             className="block truncate font-bold text-white hover:text-[#F5CE78] cursor-pointer text-left"
                           >
-                            {player?.name ?? "Jugador"}
+                            {player?.name ?? "Sin asignar"}
                           </button>
                           {assist ? (
                             <button
@@ -752,15 +809,37 @@ export function LiveMatchModule({
                           )}
                         </div>
                       </div>
-                      <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-blue-100">
-                        <TeamBadge
-                          name={team?.name ?? "Equipo"}
-                          color={team?.color ?? "#fff"}
-                          imageUrl={team?.imageUrl}
-                          size="xs"
-                        />
-                        {team?.name}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-100">
+                          <TeamBadge
+                            name={team?.name ?? "Equipo"}
+                            color={team?.color ?? "#fff"}
+                            imageUrl={team?.imageUrl}
+                            size="xs"
+                          />
+                          <span className="hidden sm:inline">{team?.name}</span>
+                        </span>
+                        {isOrganizer && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              title="Editar gol"
+                              onClick={() => openEditGoalModal(ev)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/12 bg-white/5 text-blue-100 hover:border-[#D49B35]/60 hover:bg-[#D49B35]/20 hover:text-[#F5CE78] transition cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Eliminar gol"
+                              onClick={() => handleDeleteEvent(ev.id)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/12 bg-white/5 text-red-300 hover:border-red-400/60 hover:bg-red-500/20 hover:text-red-200 transition cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   );
                 })
@@ -768,12 +847,13 @@ export function LiveMatchModule({
           </CardContent>
         </Card>
 
-        {/* Event Recording Modal (Goal + Optional Assist) */}
+        {/* Event Recording / Editing Modal (Goal + Optional Assist) */}
         <Dialog
           open={goalModalOpen}
           onOpenChange={(open) => {
             if (!open) {
               setGoalModalOpen(false);
+              setEditingEventId(null);
               setPendingScorerId(null);
             }
           }}
@@ -782,13 +862,19 @@ export function LiveMatchModule({
             <DialogHeader>
               <DialogTitle>
                 {pendingScorerId
-                  ? "⚽ ¿Quién asistió el gol?"
-                  : "⚽ Cargar Gol"}
+                  ? editingEventId
+                    ? "✏️ ¿Quién asistió el gol?"
+                    : "⚽ ¿Quién asistió el gol?"
+                  : editingEventId
+                    ? "✏️ Editar Gol"
+                    : "⚽ Cargar Gol"}
               </DialogTitle>
               <DialogDescription>
                 {pendingScorerId
                   ? `Goleador: ${playerMap.get(pendingScorerId)?.name}. Elegí el asistidor o tocá sin asistencia.`
-                  : "Elegí el equipo y tocá el jugador."}
+                  : editingEventId
+                    ? "Elegí el equipo y el nuevo autor del gol."
+                    : "Elegí el equipo y tocá el jugador."}
               </DialogDescription>
             </DialogHeader>
 

@@ -670,23 +670,32 @@ export function StatsModule({
                         ) : (
                           <span>Convocado 2026</span>
                         )}
-                        {scope === "all" && (
-                          <span className="text-[10px] font-semibold text-blue-200/75">
-                            {[
-                              (row.player.goalsEd1 ?? 0) > 0
-                                ? `Ed.1: ${row.player.goalsEd1}`
-                                : null,
-                              (row.player.goalsEd2 ?? 0) > 0
-                                ? `Ed.2: ${row.player.goalsEd2}`
-                                : null,
-                              row.player.goals2025 > 0
-                                ? `Ed.3: ${row.player.goals2025}`
-                                : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </span>
-                        )}
+                        {scope === "all" && (() => {
+                          const goals2026 = Math.max(
+                            0,
+                            row.goals -
+                              ((row.player.goals2024 ?? 0) +
+                                row.player.goals2025)
+                          );
+                          return (
+                            <span className="text-[10px] font-semibold text-blue-200/75">
+                              {[
+                                (row.player.goalsEd1 ?? 0) > 0
+                                  ? `Ed.1: ${row.player.goalsEd1}`
+                                  : null,
+                                (row.player.goalsEd2 ?? 0) > 0
+                                  ? `Ed.2: ${row.player.goalsEd2}`
+                                  : null,
+                                row.player.goals2025 > 0
+                                  ? `Ed.3: ${row.player.goals2025}`
+                                  : null,
+                                goals2026 > 0 ? `Ed.4: ${goals2026}` : null,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>
